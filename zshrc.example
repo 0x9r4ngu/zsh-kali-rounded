@@ -1,0 +1,141 @@
+# ~/.zshrc — oh-my-zsh setup
+# Original Kali config backed up at ~/.zshrc.bak-omz-*
+
+# ---------------------------------------------------------------------------
+# Welcome banner — run fastfetch once when a new terminal opens.
+# The exported marker stops it re-running in nested shells / subshells.
+# ---------------------------------------------------------------------------
+if [[ -o interactive && -z $FASTFETCH_SHOWN ]] && command -v fastfetch &>/dev/null; then
+  export FASTFETCH_SHOWN=1
+  fastfetch
+fi
+
+# (Powerlevel10k instant prompt disabled — using a custom prompt, see bottom)
+
+# ---------------------------------------------------------------------------
+# oh-my-zsh
+# ---------------------------------------------------------------------------
+export ZSH="$HOME/.oh-my-zsh"
+
+ZSH_THEME=""   # no theme — custom PROMPT defined at the bottom of this file
+
+# Update behaviour
+zstyle ':omz:update' mode reminder      # remind to update, don't auto-update
+zstyle ':omz:update' frequency 14
+
+CASE_SENSITIVE="false"
+HYPHEN_INSENSITIVE="true"
+COMPLETION_WAITING_DOTS="true"
+
+# Plugins. NOTE: zsh-syntax-highlighting MUST be the last plugin loaded.
+plugins=(
+  git
+  sudo                    # press ESC twice to prepend sudo to the current/last command
+  command-not-found
+  colored-man-pages
+  extract                 # `extract <anyarchive>` — unpacks any archive type
+  zsh-completions
+  zsh-autosuggestions
+  zsh-syntax-highlighting
+)
+
+# zsh-completions needs fpath set before compinit (omz runs compinit)
+fpath+=${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-completions/src
+
+source "$ZSH/oh-my-zsh.sh"
+
+# ---------------------------------------------------------------------------
+# History (larger + shared across sessions)
+# ---------------------------------------------------------------------------
+HISTFILE=~/.zsh_history
+HISTSIZE=100000
+SAVEHIST=200000
+setopt hist_expire_dups_first hist_ignore_all_dups hist_ignore_space \
+       hist_verify hist_reduce_blanks share_history extended_history
+
+# ---------------------------------------------------------------------------
+# Key bindings (carried over from the Kali default config)
+# ---------------------------------------------------------------------------
+bindkey ' ' magic-space                           # history expansion on space
+bindkey '^U' backward-kill-line                   # ctrl + U
+bindkey '^[[3;5~' kill-word                       # ctrl + Del
+bindkey '^[[3~' delete-char                       # delete
+bindkey '^[[1;5C' forward-word                    # ctrl + ->
+bindkey '^[[1;5D' backward-word                   # ctrl + <-
+bindkey '^[[H' beginning-of-line                  # home
+bindkey '^[[F' end-of-line                        # end
+bindkey '^[[Z' undo                               # shift + tab
+
+# ---------------------------------------------------------------------------
+# Environment
+# ---------------------------------------------------------------------------
+export EDITOR=${EDITOR:-nano}
+export LANG=${LANG:-en_US.UTF-8}
+
+# autosuggestion colour
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#999'
+
+# ---------------------------------------------------------------------------
+# Aliases — modern CLI tools (guarded; fall back silently if not installed)
+# ---------------------------------------------------------------------------
+if command -v eza >/dev/null 2>&1; then
+  alias ls='eza --group-directories-first --icons=never'
+  alias ll='eza -lh --group-directories-first --icons=never --git'
+  alias la='eza -lah --group-directories-first --icons=never --git'
+  alias lt='eza --tree --level=2 --icons=never'
+else
+  alias ls='ls --color=auto'
+  alias ll='ls -lh'
+  alias la='ls -lAh'
+fi
+command -v batcat >/dev/null 2>&1 && alias cat='batcat --paging=never' && alias bat='batcat'
+command -v fdfind >/dev/null 2>&1 && alias fd='fdfind'
+command -v duf    >/dev/null 2>&1 && alias df='duf'
+command -v btop   >/dev/null 2>&1 && alias top='btop'
+
+alias grep='grep --color=auto'
+alias ip='ip --color=auto'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias ports='ss -tulpn'
+alias myip='ip -brief -color address'
+alias reload='source ~/.zshrc'
+alias serve='python3 -m http.server'
+mkcd() { mkdir -p "$1" && cd "$1"; }
+
+export PATH=$PATH:$HOME/go/bin
+export PATH=$PATH:$HOME/.npm-global/bin
+export PATH=$PATH:$HOME/.local/bin
+
+# ---------------------------------------------------------------------------
+# fzf + zoxide — initialised here so there are no warnings when absent
+# ---------------------------------------------------------------------------
+if command -v fzf >/dev/null 2>&1; then
+  export FZF_DEFAULT_OPTS="--height 45% --layout=reverse --border=rounded --info=inline"
+  for f in /usr/share/doc/fzf/examples/key-bindings.zsh \
+           /usr/share/doc/fzf/examples/completion.zsh \
+           /usr/share/fzf/key-bindings.zsh /usr/share/fzf/completion.zsh; do
+    [ -f "$f" ] && source "$f"
+  done
+fi
+command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init zsh)"
+
+# ---------------------------------------------------------------------------
+# Custom prompt — Kali-style rounded frame (tuned for a LIGHT terminal):
+#   ╭──(user@host)-[/full/path] on <git-branch>
+#   ╰─➤
+# Dark palette so it's readable on a light background:
+#   frame + ➤ = dark red (88) · user@host = dark blue (25)
+#   path = dark gray (238) · git = dark orange (130) · brighter red when root
+# ---------------------------------------------------------------------------
+setopt prompt_subst
+
+# git branch indicator (only shows inside a repo)
+autoload -Uz vcs_info
+zstyle ':vcs_info:git:*' formats ' %F{242}on%f %F{130}%b%f'
+zstyle ':vcs_info:*' enable git
+precmd_vcs() { vcs_info }
+precmd_functions+=(precmd_vcs)
+
+PROMPT=$'%B%F{%(#.160.88)}╭──(%F{%(#.160.25)}%n@%m%F{%(#.160.88)})-[%F{238}%d%F{%(#.160.88)}]%f${vcs_info_msg_0_}%b\n%B%F{%(#.160.88)}╰─➤%f%b '
+RPROMPT=''
